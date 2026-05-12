@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Mantenimiento Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 15px;
+            color: #1e293b;
+        }
+
+        .container { max-width: 500px; margin: auto; }
+        
+        .card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        h1 { font-size: 1.5rem; text-align: center; margin-bottom: 20px; color: var(--primary); }
+        
+        label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 5px; color: var(--secondary); }
+
+        select, input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            font-size: 1rem;
+            text-transform: uppercase;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        
+        .registro-item {
+            border-left: 4px solid var(--primary);
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #f1f5f9;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+
+        .resumen-mes {
+            background: #e0f2fe;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="form-view">
+        <h1>🛠️ Registro de Visita</h1>
+        
+        <div class="card">
+            <label>CASA / VIVIENDA</label>
+            <select id="casa">
+                <option value="Casa Marbella">Casa Marbella</option>
+                <option value="Apartamento Centro">Apartamento Centro</option>
+                <option value="Villa Olivos">Villa Olivos</option>
+                <option value="Chalet Sierra">Chalet Sierra</option>
+            </select>
+
+            <label>TIPO DE TRABAJO</label>
+            <select id="tipo">
+                <option value="Mantenimiento">Mantenimiento General</option>
+                <option value="Limpieza">Limpieza</option>
+                <option value="Reparación Urgente">Reparación Urgente</option>
+                <option value="Revisión">Revisión Periódica</option>
+            </select>
+
+            <div class="grid-2">
+                <div>
+                    <label>FECHA</label>
+                    <input type="date" id="fecha">
+                </div>
+                <div>
+                    <label>HORAS TRABAJADAS</label>
+                    <input type="number" id="horas" step="0.5" placeholder="Ej: 2.5">
+                </div>
+            </div>
+
+            <label>NOTAS ADICIONALES</label>
+            <textarea id="notas" rows="2" placeholder="¿Alguna incidencia?"></textarea>
+
+            <button class="btn btn-primary" onclick="guardarRegistro()">💾 REGISTRAR VISITA</button>
+        </div>
+
+        <button class="btn btn-success" onclick="cambiarVista('historial-view')">📊 VER RESUMEN MENSUAL</button>
+    </div>
+
+    <div id="historial-view" class="hidden">
+        <h1>📊 Resumen de Trabajos</h1>
+        <button class="btn" style="background:#64748b; color:white; margin-bottom:15px;" onclick="cambiarVista('form-view')">← VOLVER</button>
+        
+        <div class="card" id="lista-registros">
+            </div>
+
+        <div class="card">
+            <h3>📈 Cómputo por Mes</h3>
+            <div id="computo-mensual"></div>
+        </div>
+        
+        <button class="btn btn-primary" onclick="descargarPDF()">📄 DESCARGAR PDF</button>
+    </div>
+</div>
+
+<script>
+    // Inicializar fecha de hoy
+    document.getElementById('fecha').valueAsDate = new Date();
+
+    // Cargar datos
+    let registros = JSON.parse(localStorage.getItem('app_mantenimiento_v1')) || [];
+
+    function guardarRegistro() {
+        const casa = document.getElementById('casa').value;
+        const tipo = document.getElementById('tipo').value;
+        const fecha = document.getElementById('fecha').value;
+        const horas = parseFloat(document.getElementById('horas').value);
+        const notas = document.getElementById('notas').value;
+
+        if (!horas || !fecha) {
+            alert("Por favor, pon la fecha y las horas.");
+            return;
+        }
+
+        const nuevo = { casa, tipo, fecha, horas, notas, id: Date.now() };
+        registros.unshift(nuevo);
+        
+        localStorage.setItem('app_mantenimiento_v1', JSON.stringify(registros));
+        
+        // Limpiar
+        document.getElementById('horas').value = "";
+        document.getElementById('notas').value = "";
+        alert("¡Registro guardado!");
+        actualizarHistorial();
+    }
+
+    function cambiarVista(id) {
+        document.getElementById('form-view').classList.add('hidden');
+        document.getElementById('historial-view').classList.add('hidden');
+        document.getElementById(id).classList.remove('hidden');
+        if(id === 'historial-view') actualizarHistorial();
+    }
+
+    function actualizarHistorial() {
+        const lista = document.getElementById('lista-registros');
+        const computoDiv = document.getElementById('computo-mensual');
+        lista.innerHTML = "";
+        
+        if (registros.length === 0) {
+            lista.innerHTML = "<p>No hay registros aún.</p>";
+            return;
+        }
+
+        const meses = {};
+
+        registros.forEach(reg => {
+            // Lista visual
+            lista.innerHTML += `
+                <div class="registro-item">
+                    <strong>${reg.fecha} - ${reg.casa}</strong><br>
+                    ${reg.tipo} | ${reg.horas} horas<br>
+                    <small>${reg.notas}</small>
+                </div>
+            `;
+
+            // Lógica de cómputo mensual
+            const mesAnio = reg.fecha.substring(0, 7); // YYYY-MM
+            if (!meses[mesAnio]) meses[mesAnio] = { horas: 0, visitas: 0 };
+            meses[mesAnio].horas += reg.horas;
+            meses[mesAnio].visitas += 1;
+        });
+
+        // Mostrar cómputo
+        computoDiv.innerHTML = "";
+        Object.keys(meses).sort().reverse().forEach(m => {
+            computoDiv.innerHTML += `
+                <div class="resumen-mes">
+                    <strong>MES: ${m}</strong><br>
+                    Total Horas: ${meses[m].horas} h<br>
+                    Total Visitas: ${meses[m].visitas}
+                </div>
+            `;
+        });
+    }
+
+    function descargarPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.text("INFORME DE MANTENIMIENTO", 10, 10);
+        let y = 20;
+        
+        registros.forEach(r => {
+            doc.text(`${r.fecha} | ${r.casa} | ${r.horas}h | ${r.tipo}`, 10, y);
+            y += 10;
+            if(y > 280) { doc.addPage(); y = 10; }
+        });
+        
+        doc.save("registro_mantenimientos.pdf");
+    }
+</script>
+
+</body>
+</html>
